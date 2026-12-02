@@ -1822,6 +1822,16 @@ html .has-full-page-slider #block-region-top {
   color: var(--light-blue, #004DF0);
 }
 
+/* --- Home: ocultar el bloque "Informe suspensos" (informe 310, filtrado al
+   propio usuario). Debe SEGUIR en el DOM: el JS "Detectar formación no superada"
+   lo lee para ocultar las tiles de cursos suspendidos en "Formación adicional";
+   por eso display:none (no se quita del bloque). Enganche por TÍTULO
+   (data-dock-title), no por inst-id: Totara da un id distinto en el clon de cada
+   usuario, así que #instNNNN solo valdría en admin. --- */
+.block_totara_report_table:has(.block-title[data-dock-title="Informe suspensos"]) {
+  display: none !important;
+}
+
 /* --- Cards de curso Monthly Seminars (#inst287) ---
    Imagen: la altura la fija el ::before con padding-top (el % se
    calcula sobre el ancho, así siempre da altura; con aspect-ratio en
@@ -2491,6 +2501,42 @@ div#region-main #inst281 .header.block-header h2::after {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23622A9C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='9' y1='13' x2='15' y2='13'/><line x1='9' y1='17' x2='13' y2='17'/></svg>");
 }
 
+/* --- Certificados (#inst280): unificar las filas de EVIDENCIA nativas
+   ("Completed course : …", de la tabla #report_evidencia) con las tarjetas
+   .ivi-cert-visor-row que pinta el footer, para que se vean IGUAL que los
+   certificados de abajo: nombre navy en negrita, icono de documento, fondo
+   blanco, puntos a la derecha, mismo ancho de pill, sin hueco ni bordes de
+   celda. Complementa la zona .ivi-cert-visor-* de arriba. --- */
+#inst280 .content tbody td:first-child a {
+  color: var(--navy-blue, #08004F) !important;
+  font-weight: 600 !important;
+}
+/* Icono: documento (mismo SVG morado #622A9C que las tarjetas), en vez del
+   glifo Material 'school' que ponen las reglas de iconos de #inst277-281. */
+#inst280 .content tbody td:first-child::before {
+  content: "" !important;
+  font-family: inherit !important;
+  display: inline-block;
+  width: 20px; height: 20px;
+  vertical-align: middle;
+  margin-right: 8px;
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23622A9C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='9' y1='13' x2='15' y2='13'/><line x1='9' y1='17' x2='13' y2='17'/></svg>");
+}
+/* Fondo: la fila PAR nativa era transparente (dejaba ver el crema de la
+   página). Blanca como la lista; las impares las mantiene en #fcfcfc la regla
+   nth-of-type(odd) de arriba, más específica. */
+#inst280 .content tbody > tr { background-color: #fff !important; }
+/* Puntos pegados a la derecha (gana a la regla text-align:center de
+   div#region-main #inst280.block … por eso el prefijo body). */
+body div#region-main #inst280.block .content tbody td:last-child { text-align: right !important; }
+/* Mismo ancho de pill que .ivi-cert-visor-pts (min-width 46). */
+#inst280 .lfe-score-badge { min-width: 46px; }
+/* Sin hueco con la lista de abajo (la tabla traía margin-bottom de .generalbox). */
+#inst280 .content .totara-table-container table { margin-bottom: 0 !important; }
+/* Sin separador gris (border-top #ddd de las tablas reportbuilder): la zebra ya separa. */
+#inst280 .content tbody td { border: 0 !important; }
+
 /* --- Dashboard externos: carrusel de cursos recomendados (.externos) --- */
 #page-totara-dashboard-6 .externos .content.block-content {
   background: #fff !important;
@@ -2677,6 +2723,63 @@ div#region-main #inst281 .header.block-header h2::after {
     min-width: 0 !important;
     max-width: calc((100% - 48px) / 4) !important;
   }
+}
+
+/* --- Home externos (dashboard 6): apartado "Mis próximos cursos" ---
+   CSS del bloque home-externos--proximos-cursos.html. El script marca el bloque
+   anfitrión con data-ivi-upcoming-host y pinta las clases .ivi-upcoming* (el
+   <style> dinámico lo bloqueaba la CSP del sitio, por eso vive aquí). */
+/* Bloque anfitrión sin tarjeta, conservando su cabecera nativa (título {mlang}). */
+[data-ivi-upcoming-host] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+[data-ivi-upcoming-host] > .content.block-content,
+[data-ivi-upcoming-host] .card-body {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.ivi-upcoming { margin: 0 0 var(--gap-6, 32px); }
+/* Grid de 4 columnas (2 en tablet, 1 en móvil). */
+.ivi-upcoming__grid {
+  list-style: none; margin: 0; padding: 0; display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 20px;
+}
+@media (max-width: 900px) { .ivi-upcoming__grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 560px) { .ivi-upcoming__grid { grid-template-columns: minmax(0, 1fr) !important; } }
+.ivi-upcoming__tile {
+  position: relative; background: #fff; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 6px 20px rgba(8, 0, 79, .08);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.ivi-upcoming__tile:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(8, 0, 79, .14); }
+.ivi-upcoming__link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+.ivi-upcoming__link:focus-visible { outline: 3px solid var(--light-blue, #004DF0); outline-offset: 2px; border-radius: 14px; }
+.ivi-upcoming__image { position: relative; width: 100%; background: linear-gradient(135deg, #004DF0, #08004F); }
+.ivi-upcoming__image::before { content: ""; display: block; padding-top: 56%; }
+.ivi-upcoming__image_img { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
+/* Badge DEBAJO de la foto (cuerpo blanco), entre foto y título, con candado. */
+.ivi-upcoming__badge {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  margin: 0 0 8px; padding: 5px 10px; border-radius: 999px;
+  background: var(--light-blue, #004DF0); color: #fff;
+  font-family: var(--font-body, "Noto Sans", sans-serif);
+  font-size: 10.5px; font-weight: 700; line-height: 1.3; letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ivi-upcoming__badge::before {
+  content: "lock"; font-family: "Material Symbols Outlined";
+  font-size: 13px; font-weight: 500; line-height: 1; flex-shrink: 0;
+}
+.ivi-upcoming__body { padding: 11px 13px 13px; flex: 1 1 auto; }
+.ivi-upcoming__title {
+  margin: 0; font-family: var(--font-heading, "Noto Sans", sans-serif) !important;
+  color: var(--navy-blue, #08004F); font-size: 20px !important; font-weight: 700; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 
 /* ============================================================
