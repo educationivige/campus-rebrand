@@ -2264,6 +2264,21 @@ div#region-main #inst286.block .content {
   background: currentColor;
 }
 
+/* Verde/rojo según si se alcanzan los puntos de excelencia (ya no siempre
+   verde): el footer (actualizarSpansPuntuacion) pone .lfe-puntuacion--ok si
+   calculada ≥ máxima, o .lfe-puntuacion--ko si no. Mismos colores que los
+   badges de la obligatoria (COMPLETA / INCOMPLETA). El punto ::before usa
+   currentColor, así que cambia solo. La clase extra sube la especificidad
+   sobre la regla base de arriba. */
+.title_lfe.visor .lfe-visor-puntuacion.lfe-puntuacion--ok {
+  background-color: #D6F6EF !important;   /* verde: alcanza los puntos */
+  color: #00514A !important;
+}
+.title_lfe.visor .lfe-visor-puntuacion.lfe-puntuacion--ko {
+  background-color: #FBE0EA !important;   /* rojo: NO alcanza los puntos */
+  color: var(--red, #B4084A) !important;
+}
+
 /* --- Bloques de contenido LFE (#inst277-#inst281, #inst9478-#inst9482) --- */
 #inst278 thead,
 #inst9479 thead,
