@@ -1508,9 +1508,13 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             this.marcar();
             // Red de seguridad: si la tabla de reportbuilder pinta tarde, re-marca
-            // y recalcula el total para excluir las filas tardías.
+            // y recalcula tanto el estado (COMPLETA/INCOMPLETA de la obligatoria)
+            // como el total de puntos, para excluir las filas tardías.
             setTimeout(() => {
                 if (this.marcar() > 0) {
+                    if (typeof DashboardFunctions !== 'undefined') {
+                        DashboardFunctions.procesarTablaEstados();
+                    }
                     ScoreManager.calcularPuntuacionTotal();
                     ScoreManager.actualizarSpansPuntuacion();
                 }
@@ -1851,23 +1855,31 @@ document.addEventListener('DOMContentLoaded', function() {
                 const celdaEstado = celdas[celdas.length - 1];
                 const textoOriginal = celdaEstado.textContent.trim().toLowerCase();
 
-                // Si ya está transformado, retornar el estado
+                // Estado de "Realizado" (se mantiene el ✓ aunque sea tardío)
+                let completado;
                 if (textoOriginal === '✓' || textoOriginal === '–') {
-                    return textoOriginal === '✓';
-                }
-
-                // Transformar según el valor
-                if (['yes', 'si', 'sí', 'sim'].includes(textoOriginal)) {
+                    completado = textoOriginal === '✓';
+                } else if (['yes', 'si', 'sí', 'sim'].includes(textoOriginal)) {
                     celdaEstado.textContent = '✓';
                     Utils.log('Estados', `Fila ${index + 1}: "${textoOriginal}" -> "✓"`);
-                    return true;
+                    completado = true;
                 } else if (['no', 'não'].includes(textoOriginal)) {
                     celdaEstado.textContent = '–';
                     Utils.log('Estados', `Fila ${index + 1}: "${textoOriginal}" -> "–"`);
+                    completado = false;
+                } else {
+                    completado = textoOriginal === '✓';
+                }
+
+                // Fuera de plazo (superado tras el corte): cuenta como NO completado
+                // para el estado COMPLETA/INCOMPLETA de la obligatoria, aunque el
+                // "Realizado" se quede en ✓ (sí se hizo, pero fuera de plazo).
+                if (fila.classList.contains('lfe-fuera-plazo')) {
+                    Utils.log('Estados', `Fila ${index + 1}: fuera de plazo → cuenta como INCOMPLETA`);
                     return false;
                 }
 
-                return textoOriginal === '✓';
+                return completado;
             } catch (error) {
                 Utils.log('Estados', `Error procesando fila ${index + 1}: ${error.message}`, true);
                 return true;
@@ -2459,13 +2471,14 @@ document.addEventListener('DOMContentLoaded', function() {
             // Inicializar etiquetas obligatorias
             MandatoryLabelsModule.init();
 
+            // Marcar "Fuera de plazo" los cursos superados tras el corte de la
+            // campaña LFE (1-dic). Debe ir ANTES de inicializarTablaEstados (para
+            // que el estado COMPLETA/INCOMPLETA cuente las filas tardías como
+            // incompletas) y de initAcordeones (para que la suma ya las excluya).
+            PlazoModule.init();
+
             // Inicializar procesamiento de tabla de estados (multi-instancia)
             this.inicializarTablaEstados();
-
-            // Marcar "Fuera de plazo" los cursos superados tras el corte de la
-            // campaña LFE (1-dic). Debe ir ANTES de initAcordeones para que la
-            // suma de puntos ya excluya esas filas.
-            PlazoModule.init();
 
             // Inicializar acordeones
             this.initAcordeones();
