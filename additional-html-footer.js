@@ -1121,11 +1121,23 @@ document.addEventListener('DOMContentLoaded', function() {
             const puntuacionMaxima = this.obtenerPuntuacionMaxima();
             const spans = document.querySelectorAll('.lfe-visor-puntuacion');
 
-            Utils.log('Puntuación', `Actualizando ${spans.length} spans con puntuación ${this.puntuacionCalculada}/${puntuacionMaxima}`, true);
+            // ¿Alcanza los puntos requeridos? (calculada ≥ máxima). Solo se
+            // decide si la máxima es un número real; si no se pudo leer ('YYYY'),
+            // no se fuerza ni verde ni rojo (se deja el estilo base).
+            const maxNum = parseFloat(String(puntuacionMaxima).replace(/[^\d.]/g, ''));
+            const maxConocida = !isNaN(maxNum);
+            const alcanzado = maxConocida && this.puntuacionCalculada >= maxNum;
+
+            Utils.log('Puntuación', `Actualizando ${spans.length} spans con puntuación ${this.puntuacionCalculada}/${puntuacionMaxima} → ${maxConocida ? (alcanzado ? 'ALCANZADO (verde)' : 'NO alcanzado (rojo)') : 'máx. desconocida'}`, true);
 
             spans.forEach((span, index) => {
                 span.textContent = `${this.puntuacionCalculada}/${puntuacionMaxima}`;
                 span.classList.add('lfe-actualizado');
+                // Verde si alcanza los puntos, rojo si no (no siempre verde).
+                if (maxConocida) {
+                    span.classList.toggle('lfe-puntuacion--ok', alcanzado);
+                    span.classList.toggle('lfe-puntuacion--ko', !alcanzado);
+                }
                 Utils.log('Puntuación', `Span ${index} actualizado a: ${span.textContent}`, true);
             });
         },
