@@ -10067,6 +10067,40 @@ body.cmid-20259 .datapreferences .mod-data-default-template td {
 #inst277 .lfe-score-badge,
 #inst9478 .lfe-score-badge { background-color: var(--light-blue, #004DF0); color: #fff; }
 
+/* --- "Fuera de plazo" (corte campaña LFE, 1-dic 00:00) -----------------------
+   El footer (PlazoModule) marca con .lfe-fuera-plazo las filas de cursos
+   superados tras el corte e inserta un <span class="lfe-plazo-badge"> junto a
+   la fecha de superación. Sus puntos NO se suman (lo hace el JS) y la
+   obligatoria pasa a INCOMPLETA. Aquí solo el estilo: badge rojo + puntos
+   tachados/atenuados. NO aplica a Certificados (#inst280). */
+.lfe-plazo-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #FDE7E9;
+  color: #C0203B;
+  border: 1px solid #F3B4BD;
+  font-size: .78em;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+/* Fila fuera de plazo: los puntos se muestran tachados y atenuados (no cuentan). */
+.totaratable tr.lfe-fuera-plazo td.course_custom_field_10,
+tr.lfe-fuera-plazo td.course_custom_field_10,
+tr.lfe-fuera-plazo td.course_custom_field_10 .ivi-lfe-pts,
+tr.lfe-fuera-plazo td.course_custom_field_10 .lfe-score-badge {
+  text-decoration: line-through;
+  opacity: .5;
+}
+/* El badge "Fuera de plazo" nunca va tachado, aunque la fila esté atenuada. */
+tr.lfe-fuera-plazo .lfe-plazo-badge {
+  text-decoration: none;
+  opacity: 1;
+}
+
 /* --- Iconos Material por módulo (curso + calendario en la fecha) --- */
 /* Usa 'Material Symbols Outlined' (importada arriba, :11) y sus ligaduras. */
 #inst278 tbody td:first-child::before,
