@@ -92,6 +92,24 @@ document.addEventListener('DOMContentLoaded', function() {
             instancias: ['inst281']    // Cursos del Catálogo (ampliable a inst278/279…)
         },
 
+        // Corte de plazo de la campaña LFE (formación de excelencia). Los cursos
+        // SUPERADOS a partir de la fecha de corte (00:00) quedan "Fuera de plazo":
+        // se marca la fila y sus puntos NO se suman al total del visor. El aviso
+        // de la página ya avisa: "debes superar toda la formación obligatoria
+        // antes del 1 de diciembre (00:00)…". Se mira la columna "Fecha de
+        // superación" (td.course_completion_completeddate).
+        //   · instancias: Formación Obligatoria (inst277, sin puntos → solo marca)
+        //     + bloques que puntúan (Monthly Seminars inst278, Must Read Papers
+        //     inst279, Catálogo inst281).
+        //   · NO incluye inst280 (Certificados): se pueden subir manualmente
+        //     después de la fecha, así que NO les aplica el corte.
+        plazoConfig: {
+            enabledForIds: ['10'],
+            enabledForAllPatterns: false,
+            cutoff: '2026-12-01T00:00:00',   // 1-dic-2026 00:00 (hora local del campus)
+            instancias: ['inst277', 'inst278', 'inst279', 'inst281']
+        },
+
         // Configuración para reemplazo de caras en cuestionarios de satisfacción
         feedbackFacesConfig: {
             enabledForPaths: ['/feedback'], // Rutas exclusivas para esta función
@@ -929,6 +947,15 @@ document.addEventListener('DOMContentLoaded', function() {
         puntosCertificados: 0,
 
         /**
+         * ¿La fila de esta celda está marcada "Fuera de plazo"? (la marca
+         * PlazoModule según la "Fecha de superación"). Esos puntos NO se suman.
+         */
+        fueraDePlazo: function(celdaOFila) {
+            const fila = celdaOFila && (celdaOFila.tagName === 'TR' ? celdaOFila : celdaOFila.closest('tr'));
+            return !!(fila && fila.classList.contains('lfe-fuera-plazo'));
+        },
+
+        /**
          * Calcula la puntuación total de las tablas
          */
         calcularPuntuacionTotal: function() {
@@ -972,6 +999,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 // 1. Probar con las clases específicas conocidas
                 const celdasConocidas = tabla.querySelectorAll('td.evidence_custom_field_13, td.course_custom_field_10');
                 celdasConocidas.forEach(celda => {
+                    if (this.fueraDePlazo(celda)) {
+                        puntosEncontrados = true;   // hay celda de puntos, aunque no sume
+                        Utils.log('Puntuación', `Celda excluida: fila fuera de plazo`);
+                        return;
+                    }
                     const numero = this.extraerNumero(celda.textContent.trim());
                     if (!isNaN(numero)) {
                         sumaPuntuacionDiv += numero;
@@ -999,6 +1031,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (columnasPuntuacion.length > 0) {
                 const filas = tabla.querySelectorAll('tbody tr');
                 filas.forEach(fila => {
+                    if (this.fueraDePlazo(fila)) return;   // fila fuera de plazo → no suma
                     const celdas = fila.querySelectorAll('td');
                     columnasPuntuacion.forEach(indiceColumna => {
                         if (celdas[indiceColumna]) {
@@ -1054,6 +1087,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const filas = tabla.querySelectorAll('tbody tr');
 
             filas.forEach(fila => {
+                if (this.fueraDePlazo(fila)) return;   // fila fuera de plazo → no suma
                 const celdas = Array.from(fila.querySelectorAll('td'));
                 // Buscar de derecha a izquierda
                 for (let i = celdas.length - 1; i >= 0; i--) {
@@ -1314,6 +1348,175 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
 
+    // ============================================================
+    // CORTE DE PLAZO DE LA CAMPAÑA LFE (Visor de Puntos, dashboard 10)
+    // Los cursos SUPERADOS a partir del corte (1-dic-2026 00:00) quedan FUERA
+    // DE PLAZO: se marca la fila (clase .lfe-fuera-plazo + badge "Fuera de
+    // plazo") y sus puntos NO se suman (ScoreManager mira la clase de la fila).
+    // Se aplica a la Formación Obligatoria (inst277, sin puntos → solo marca) y
+    // a los bloques que puntúan (inst278/279/281). NO a Certificados (inst280):
+    // esos se pueden subir manualmente después de la fecha.
+    // La fecha se lee de td.course_completion_completeddate. El parser tolera
+    // los formatos de es/pt/en/it + numérico (día primero) + ISO; si no puede
+    // parsear, NO marca (fail-safe: no quita puntos por una fecha dudosa) y deja
+    // un aviso en consola para detectar formatos nuevos.
+    // ============================================================
+    const PlazoModule = {
+        CLASE_FILA: 'lfe-fuera-plazo',
+
+        // Nombre de mes (3 primeras letras, sin acento) → índice 0-11.
+        // Cubre es / pt / en / it (idiomas reales del campus).
+        MESES: {
+            ene: 0, jan: 0, gen: 0,
+            feb: 1, fev: 1,
+            mar: 2,
+            abr: 3, apr: 3,
+            may: 4, mai: 4, mag: 4,
+            jun: 5, giu: 5,
+            jul: 6, lug: 6,
+            ago: 7, aug: 7,
+            sep: 8, set: 8,
+            oct: 9, out: 9, ott: 9,
+            nov: 10,
+            dic: 11, dec: 11, dez: 11
+        },
+
+        LANG: {
+            fueraPlazo: {
+                es: 'Fuera de plazo', en: 'Out of deadline', pt: 'Fora do prazo',
+                it: 'Fuori termine', cs: 'Po termínu', sv: 'Efter tidsfrist'
+            }
+        },
+
+        estaHabilitado: function() {
+            const cfg = config.plazoConfig;
+            if (!cfg) return false;
+            if (Utils.esEditorDeBloques && Utils.esEditorDeBloques()) return false;
+            if (cfg.enabledForAllPatterns) return true;
+            const id = Utils.getQueryParam('id');
+            return !!(id && cfg.enabledForIds.indexOf(id) !== -1);
+        },
+
+        cutoffTime: function() {
+            const t = Date.parse((config.plazoConfig && config.plazoConfig.cutoff) || '');
+            return isNaN(t) ? new Date(2026, 11, 1, 0, 0, 0).getTime() : t;
+        },
+
+        idioma: function() {
+            let l = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+            if (!l && window.M && window.M.cfg && window.M.cfg.language) l = String(window.M.cfg.language).toLowerCase();
+            return l.slice(0, 2) || 'es';
+        },
+
+        textoFueraPlazo: function() {
+            const d = this.LANG.fueraPlazo;
+            return d[this.idioma()] || d.en;
+        },
+
+        /**
+         * Parsea "Fecha de superación" a Date (solo fecha). Devuelve null si
+         * está vacía / "Pendiente" / no se reconoce el formato.
+         */
+        parseFecha: function(txt) {
+            if (!txt) return null;
+            let s = String(txt).toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // quita acentos
+                .replace(/\u00a0/g, ' ')                           // &nbsp; -> espacio
+                .trim();
+            if (!s) return null;
+            if (/pend|pending|sospeso|nevyr|vant|^[-–—.\s]*$/.test(s)) return null;  // sin fecha
+
+            // ISO: 2026-12-03
+            let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+
+            // "1 de diciembre de 2026" / "1 dic 2026" (día · mes · año)
+            m = s.match(/(\d{1,2})\s+(?:de\s+)?([a-zç]{3,})\.?\s+(?:de\s+)?(\d{4})/);
+            if (m) {
+                const mo = this.MESES[m[2].slice(0, 3)];
+                if (mo != null) return new Date(+m[3], mo, +m[1]);
+            }
+
+            // "December 3, 2026" (mes · día · año)
+            m = s.match(/([a-zç]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);
+            if (m) {
+                const mo = this.MESES[m[1].slice(0, 3)];
+                if (mo != null) return new Date(+m[3], mo, +m[2]);
+            }
+
+            // numérico día primero: 3/12/2026, 03-12-26, 3.12.2026
+            m = s.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+            if (m) {
+                let yr = +m[3]; if (yr < 100) yr += 2000;
+                return new Date(yr, +m[2] - 1, +m[1]);
+            }
+
+            Utils.log('Plazo', `Formato de fecha no reconocido: "${txt}"`, true);
+            return null;
+        },
+
+        /**
+         * Marca una fila como fuera de plazo (idempotente): clase en el <tr>
+         * (ScoreManager la excluye del total) + badge "Fuera de plazo" junto a
+         * la fecha de superación.
+         */
+        marcarFila: function(fila) {
+            if (fila.classList.contains(this.CLASE_FILA)) return;
+            fila.classList.add(this.CLASE_FILA);
+            const destino = fila.querySelector('td.course_completion_completeddate') ||
+                            fila.querySelector('td:last-child');
+            if (destino && !destino.querySelector('.lfe-plazo-badge')) {
+                const badge = document.createElement('span');
+                badge.className = 'lfe-plazo-badge';
+                badge.textContent = this.textoFueraPlazo();
+                destino.appendChild(badge);
+            }
+        },
+
+        procesarBloque: function(instId) {
+            const b = document.getElementById(instId);
+            if (!b) return 0;
+            const tabla = b.querySelector('table');
+            if (!tabla) return 0;
+            const corte = this.cutoffTime();
+            let marcadas = 0;
+            tabla.querySelectorAll('tbody tr').forEach(fila => {
+                const celdaFecha = fila.querySelector('td.course_completion_completeddate');
+                if (!celdaFecha) return;
+                const d = this.parseFecha(celdaFecha.textContent);
+                if (!d) return;                       // sin fecha / no superado / formato raro
+                if (d.getTime() >= corte) {
+                    this.marcarFila(fila);
+                    marcadas++;
+                }
+            });
+            if (marcadas) Utils.log('Plazo', `${instId}: ${marcadas} fila(s) fuera de plazo`, true);
+            return marcadas;
+        },
+
+        marcar: function() {
+            if (!this.estaHabilitado()) return 0;
+            let total = 0;
+            (config.plazoConfig.instancias || []).forEach(id => { total += this.procesarBloque(id); });
+            return total;
+        },
+
+        init: function() {
+            if (!this.estaHabilitado()) {
+                Utils.log('Plazo', 'Dashboard no habilitado para el corte de plazo');
+                return;
+            }
+            this.marcar();
+            // Red de seguridad: si la tabla de reportbuilder pinta tarde, re-marca
+            // y recalcula el total para excluir las filas tardías.
+            setTimeout(() => {
+                if (this.marcar() > 0) {
+                    ScoreManager.calcularPuntuacionTotal();
+                    ScoreManager.actualizarSpansPuntuacion();
+                }
+            }, 800);
+        }
+    };
 
 
 
@@ -2258,6 +2461,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Inicializar procesamiento de tabla de estados (multi-instancia)
             this.inicializarTablaEstados();
+
+            // Marcar "Fuera de plazo" los cursos superados tras el corte de la
+            // campaña LFE (1-dic). Debe ir ANTES de initAcordeones para que la
+            // suma de puntos ya excluya esas filas.
+            PlazoModule.init();
 
             // Inicializar acordeones
             this.initAcordeones();
